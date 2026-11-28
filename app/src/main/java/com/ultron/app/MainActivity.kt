@@ -182,6 +182,7 @@ class MainActivity : Activity() {
 
     private fun start() {
         if (!hasMic() || on) return
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) { web.evaluateJavascript("ultronLog('NO SPEECH SERVICE FOUND // INSTALL OR ENABLE THE GOOGLE APP')", null); return }
         on = true; mute(true); listen()
     }
 
@@ -201,9 +202,7 @@ class MainActivity : Activity() {
     private fun listen() {
         if (!on) return
         if (tts?.isSpeaking == true || mp?.isPlaying == true) { h.postDelayed({ listen() }, 700); return }
-        sr?.destroy()
-        sr = SpeechRecognizer.createSpeechRecognizer(this)
-        sr?.setRecognitionListener(object : RecognitionListener {
+        if (sr == null) { sr = SpeechRecognizer.createSpeechRecognizer(this); sr?.setRecognitionListener(object : RecognitionListener {
             override fun onResults(r: Bundle?) {
                 val t = r?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
                 val o = once; once = false
@@ -213,7 +212,8 @@ class MainActivity : Activity() {
             }
             override fun onError(e: Int) {
                 if (e != 6 && e != 7) web.evaluateJavascript("ultronLog('MIC ERROR CODE " + e + "')", null)
-                h.postDelayed({ listen() }, if (e == 9 || e == 5) 3000L else 500L)
+                val d = if (e == 11 || e == 9 || e == 5 || e == 10) 3000L else 500L
+                h.postDelayed({ if (e != 6 && e != 7) { sr?.destroy(); sr = null }; listen() }, d)
             }
             override fun onReadyForSpeech(p: Bundle?) {}
             override fun onBeginningOfSpeech() {}
@@ -222,8 +222,9 @@ class MainActivity : Activity() {
             override fun onEndOfSpeech() {}
             override fun onPartialResults(p: Bundle?) {}
             override fun onEvent(t: Int, p: Bundle?) {}
-        })
+        }) }
         val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-US")
         i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
         sr?.startListening(i)
     }
