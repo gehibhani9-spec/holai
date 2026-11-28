@@ -207,10 +207,14 @@ class MainActivity : Activity() {
             override fun onResults(r: Bundle?) {
                 val t = r?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
                 val o = once; once = false
+                if (t != null) web.evaluateJavascript("ultronLog('HEARD // ' + " + JSONObject.quote(t.uppercase()) + ")", null)
                 if (t != null) { if (o) handle(t, true) else handle(t) }
                 if (o && !wanted) stop() else h.postDelayed({ listen() }, 300)
             }
-            override fun onError(e: Int) { h.postDelayed({ listen() }, 500) }
+            override fun onError(e: Int) {
+                if (e != 6 && e != 7) web.evaluateJavascript("ultronLog('MIC ERROR CODE " + e + "')", null)
+                h.postDelayed({ listen() }, if (e == 9 || e == 5) 3000L else 500L)
+            }
             override fun onReadyForSpeech(p: Bundle?) {}
             override fun onBeginningOfSpeech() {}
             override fun onRmsChanged(v: Float) {}

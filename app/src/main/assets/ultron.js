@@ -15,7 +15,7 @@ $('ucb').onclick=()=>$('uc').style.display='flex';$('ux').onclick=()=>$('uc').st
 $('uab').onclick=()=>{$('ua').style.display='flex';$('up').value='';$('ut').textContent=Android.hasPin()?'ADMIN ACCESS':'FIRST TIME: ENTER A NEW PIN'};
 $('uy').onclick=()=>{$('ua').style.display='none';$('uf').style.display='none';$('up').style.display='';$('upo').style.display=''};
 $('upo').onclick=$('up').onkeydown=e=>{if(e.type==='keydown'&&e.key!=='Enter')return;const r=Android.pin($('up').value);$('up').value='';
-if(r==='ok'){$('ut').textContent='SCAN TO UNLOCK';Android.bio()}else $('ut').textContent=r==='locked'?'LOCKED FOR 5 MIN':'WRONG PIN'};
+if(r==='ok'){ultronBio(true)}else $('ut').textContent=r==='locked'?'LOCKED FOR 5 MIN':'WRONG PIN'};
 $('uph').onclick=()=>Android.openAccess();window.ultronBio=ok=>{if(!ok){$('ut').textContent='SCAN FAILED';return}const c=JSON.parse(Android.cfg());$('uk').value=c.or;$('umo').value=c.model;$('ue').value=c.el;$('ur').value=c.rep;$('uvm').value=c.vmodel;$('uf').style.display='flex';$('up').style.display='none';$('upo').style.display='none';$('ut').textContent='ADMIN PANEL'};$('ukl').onclick=()=>Android.kali();$('uv').onclick=()=>{Android.save($('uk').value.trim(),$('umo').value.trim(),$('ue').value.trim(),$('ur').value.trim(),$('uvm').value.trim());$('ut').textContent='SAVED'};
 Android.setListening(true);ultronLog('MICROPHONE ACTIVE // SAY HEY ULTRON');
 })();
