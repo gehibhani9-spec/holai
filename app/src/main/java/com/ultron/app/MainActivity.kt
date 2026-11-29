@@ -148,8 +148,8 @@ class MainActivity : Activity() {
     }
 
     private fun startKali() {
-        tx("nethunter kex &")
-        h.postDelayed({ openApp("kex") }, 4000)
+        tx("bash ~/kali/start.sh")
+        h.postDelayed({ if (!openApp("vnc")) say("Install a VNC app such as AVNC, then connect to localhost 5900.") }, 10000)
     }
 
     private fun makeVideo(q: String) {
@@ -297,8 +297,9 @@ class MainActivity : Activity() {
             val ok = Regex("[a-z0-9.+-]+")
             when {
                 l.startsWith("install ") -> { val pk = l.removePrefix("install ").trim().replace(" ", "-"); if (ok.matches(pk)) { pend = pk; say("Install " + pk + ", sir? Say confirm.") } else say("That package name is not valid."); return }
-                l == "confirm" && pend != null -> { tx("nethunter apt install -y " + pend); say("Installing " + pend); pend = null; return }
+                l == "confirm" && pend != null -> { tx("sshpass -p kali ssh -o StrictHostKeyChecking=no -p 2222 kali@localhost \"echo kali | sudo -S apt install -y " + pend + "\""); say("Installing " + pend); pend = null; return }
                 l.startsWith("open desktop") || l.startsWith("start desktop") -> { startKali(); say("Starting the desktop, sir."); return }
+                l.startsWith("shut down") -> { tx("pkill qemu-system-x86_64"); say("Shutting down Kali, sir."); return }
                 l.startsWith("stand down") || l == "goodbye" -> { kali = false; pend = null; say("Standing down, sir."); return }
             }
         }
@@ -312,6 +313,18 @@ class MainActivity : Activity() {
             steps.all { s -> cmds.any { s.trim().startsWith(it) } } -> chain(steps, 0)
             else -> { web.evaluateJavascript("ultronYou(" + JSONObject.quote(c) + ")", null); askAi(c) }
         }
+    }
+
+    private var resume = false
+
+    override fun onPause() {
+        super.onPause()
+        if (on) { resume = true; stop() }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (resume && wanted) { resume = false; start() }
     }
 
     override fun onDestroy() { stop(); tts?.shutdown(); super.onDestroy() }
