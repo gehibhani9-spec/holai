@@ -39,6 +39,7 @@ class MainActivity : Activity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         web = WebView(this)
+        hist = try { JSONArray(getSharedPreferences("u", 0).getString("hist", "[]")) } catch (e: Exception) { JSONArray() }
         setContentView(web)
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
@@ -96,19 +97,32 @@ class MainActivity : Activity() {
                     c.setRequestProperty("Authorization", "Bearer " + key)
                     c.setRequestProperty("Content-Type", "application/json")
                     val mdl = (p.getString("model", "") ?: "").ifEmpty { "openrouter/free" }
-                    val msgs = JSONArray()
-                        .put(JSONObject().put("role", "system").put("content", "You are Ultron, a fast, loyal personal AI assistant. Be concise."))
-                        .put(JSONObject().put("role", "user").put("content", q))
+                    val msgs = JSONArray().put(JSONObject().put("role", "system").put("content", "You are Ultron, a fast, loyal personal AI assistant. Be concise. You can see the earlier messages of this conversation, so use them."))
+                    synchronized(hist) {
+                        hist.put(JSONObject().put("role", "user").put("content", q))
+                        while (hist.length() > 12) hist.remove(0)
+                        for (k in 0 until hist.length()) msgs.put(hist.get(k))
+                    }
                     c.outputStream.write(JSONObject().put("model", mdl).put("messages", msgs).toString().toByteArray())
                     val s = (if (c.responseCode < 400) c.inputStream else c.errorStream).bufferedReader().readText()
-                    JSONObject(s).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content")
+                    val j = JSONObject(s)
+                    val ch = j.optJSONArray("choices")
+                    if (ch != null && ch.length() > 0) ch.getJSONObject(0).getJSONObject("message").getString("content")
+                    else "AI error: " + (j.optJSONObject("error")?.optString("message") ?: s.take(200))
                 }
             } catch (e: Exception) { "AI error: " + (e.message ?: "unknown") }
+            synchronized(hist) {
+                if (reply.startsWith("AI error") || reply.startsWith("No API key")) { if (hist.length() > 0) hist.remove(hist.length() - 1) }
+                else hist.put(JSONObject().put("role", "assistant").put("content", reply))
+                p.edit().putString("hist", hist.toString()).apply()
+            }
             h.post { web.evaluateJavascript("ultronReply(" + JSONObject.quote(reply) + ")", null); say(reply.take(300)) }
         }.start()
     }
 
+    private var hist = JSONArray()
     private var once = false
+    private var lastSaid = ""
     private var kali = false
     private var pend: String? = null
 
@@ -204,7 +218,9 @@ class MainActivity : Activity() {
         if (tts?.isSpeaking == true || mp?.isPlaying == true) { h.postDelayed({ listen() }, 700); return }
         if (sr == null) { sr = SpeechRecognizer.createSpeechRecognizer(this); sr?.setRecognitionListener(object : RecognitionListener {
             override fun onResults(r: Bundle?) {
-                val t = r?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                var t = r?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                val ns = t?.lowercase()?.filter { it.isLetter() || it == ' ' } ?: ""
+                if (ns.length > 6 && lastSaid.contains(ns.take(14))) t = null
                 val o = once; once = false
                 if (t != null) web.evaluateJavascript("ultronLog('HEARD // ' + " + JSONObject.quote(t.uppercase()) + ")", null)
                 if (t != null) { if (o) handle(t, true) else handle(t) }
@@ -232,6 +248,7 @@ class MainActivity : Activity() {
     private var mp: MediaPlayer? = null
 
     private fun say(t: String) {
+        lastSaid = t.lowercase().filter { it.isLetter() || it == ' ' }
         val k = getSharedPreferences("u", 0).getString("el", "") ?: ""
         if (k.isEmpty()) { tts?.speak(t, TextToSpeech.QUEUE_FLUSH, null, "u"); return }
         Thread {
